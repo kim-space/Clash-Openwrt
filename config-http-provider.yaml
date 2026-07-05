@@ -1,0 +1,518 @@
+# Clash Meta / Mihomo config for OpenWrt
+# 将下方 Sub-Store URL 替换为你自己的 Proxy Provider 下载地址。
+
+port: 7891
+socks-port: 7893
+redir-port: 7892
+tproxy-port: 7895
+mixed-port: 7890
+allow-lan: true
+bind-address: "*"
+mode: rule
+log-level: info
+ipv6: false
+unified-delay: true
+tcp-concurrent: true
+
+external-controller: 0.0.0.0:9090
+external-ui: ui
+secret: ""
+
+profile:
+  store-selected: true
+  store-fake-ip: false
+
+sniffer:
+  enable: true
+  parse-pure-ip: true
+  override-destination: true
+  sniff:
+    HTTP:
+      ports:
+        - 80
+        - 8080-8880
+      override-destination: true
+    TLS:
+      ports:
+        - 443
+        - 8443
+    QUIC:
+      ports:
+        - 443
+        - 8443
+  skip-domain:
+    - Mijia Cloud
+    - dlg.io.mi.com
+    - "+.push.apple.com"
+
+dns:
+  enable: true
+  listen: 0.0.0.0:7874
+  ipv6: false
+  enhanced-mode: fake-ip
+  fake-ip-range: 198.18.0.1/16
+  default-nameserver:
+    - 223.5.5.5
+    - 119.29.29.29
+  direct-nameserver:
+    - 223.5.5.5
+    - 119.29.29.29
+  nameserver-policy:
+    "geosite:private,cn,apple-cn":
+      - https://dns.alidns.com/dns-query
+      - https://doh.pub/dns-query
+    "+.cn":
+      - https://dns.alidns.com/dns-query
+      - https://doh.pub/dns-query
+  nameserver:
+    - https://dns.alidns.com/dns-query
+    - https://doh.pub/dns-query
+  fallback:
+    - https://1.1.1.1/dns-query
+    - https://8.8.8.8/dns-query
+    - tls://1.1.1.1:853
+    - tls://8.8.8.8:853
+  fallback-filter:
+    geoip: true
+    geoip-code: CN
+    ipcidr:
+      - 240.0.0.0/4
+  fake-ip-filter:
+    - "*.lan"
+    - "*.local"
+    - "*.home.arpa"
+    - "localhost.ptlogin2.qq.com"
+    - "+.msftconnecttest.com"
+    - "+.msftncsi.com"
+    - "+.pool.ntp.org"
+    - "time.*.com"
+    - "time.*.gov"
+    - "time.*.edu.cn"
+    - "time.*.apple.com"
+    - "time-ios.apple.com"
+    - "time1.cloud.tencent.com"
+    - "+.ntp.org.cn"
+    - "+.openwrt.pool.ntp.org"
+    - "stun.*.*"
+    - "stun.*.*.*"
+    - "+.stun.*.*"
+    - "+.stun.*.*.*"
+    - "+.market.xiaomi.com"
+    - "sub-store.example.com"
+    - "+.example.com"
+    - "music.163.com"
+    - "*.music.163.com"
+    - "*.126.net"
+
+proxy-providers:
+  Sub-Store:
+    type: http
+    url: "替换为你的 Sub-Store 订阅地址"
+    path: ./proxy_provider/sub-store-http.yaml
+    interval: 3600
+    proxy: DIRECT
+    health-check:
+      enable: true
+      interval: 600
+      lazy: true
+      url: https://www.gstatic.com/generate_204
+
+  AI-Sub-Store:
+    type: http
+    url: "替换为你的 AI Sub-Store 订阅地址"
+    path: ./proxy_provider/ai-sub-store-http.yaml
+    interval: 3600
+    proxy: DIRECT
+    health-check:
+      enable: true
+      interval: 600
+      lazy: true
+      url: https://chat.openai.com/cdn-cgi/trace
+
+proxy-groups:
+  - name: "Proxy"
+    type: select
+    proxies:
+      - "Auto"
+      - "LoadBalance"
+      - DIRECT
+    use:
+      - Sub-Store
+
+  - name: "Auto"
+    type: url-test
+    use:
+      - Sub-Store
+    url: https://www.gstatic.com/generate_204
+    interval: 300
+    tolerance: 50
+
+  - name: "LoadBalance"
+    type: load-balance
+    use:
+      - Sub-Store
+    url: https://www.gstatic.com/generate_204
+    interval: 300
+    strategy: consistent-hashing
+
+  - name: "AI"
+    type: select
+    proxies:
+      - "AI-Auto"
+    use:
+      - AI-Sub-Store
+
+  - name: "AI-Auto"
+    type: url-test
+    use:
+      - AI-Sub-Store
+    url: https://chat.openai.com/cdn-cgi/trace
+    interval: 300
+    tolerance: 50
+
+  - name: "GitHub"
+    type: select
+    proxies:
+      - "Proxy"
+      - "Auto"
+      - "LoadBalance"
+      - DIRECT
+    use:
+      - Sub-Store
+
+  - name: "Apple"
+    type: select
+    proxies:
+      - DIRECT
+      - "Proxy"
+      - "Auto"
+    use:
+      - Sub-Store
+
+  - name: "YouTube"
+    type: select
+    proxies:
+      - "Streaming"
+      - "Proxy"
+      - "Auto"
+    use:
+      - Sub-Store
+
+  - name: "Streaming"
+    type: select
+    proxies:
+      - "Proxy"
+      - "Auto"
+      - "LoadBalance"
+      - DIRECT
+    use:
+      - Sub-Store
+
+  - name: "Telegram"
+    type: select
+    proxies:
+      - "Proxy"
+      - "Auto"
+      - "LoadBalance"
+    use:
+      - Sub-Store
+
+  - name: "Google"
+    type: select
+    proxies:
+      - "Proxy"
+      - "Auto"
+      - "LoadBalance"
+    use:
+      - Sub-Store
+
+  - name: "Microsoft"
+    type: select
+    proxies:
+      - DIRECT
+      - "Proxy"
+      - "Auto"
+    use:
+      - Sub-Store
+
+  - name: "AdBlock"
+    type: select
+    proxies:
+      - REJECT
+      - DIRECT
+
+  - name: "Final"
+    type: select
+    proxies:
+      - "Proxy"
+      - "Auto"
+      - "LoadBalance"
+      - DIRECT
+    use:
+      - Sub-Store
+
+rule-providers:
+  private:
+    type: http
+    behavior: domain
+    format: yaml
+    path: ./rule_provider/private.yaml
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/private.yaml
+    interval: 86400
+    proxy: Proxy
+
+  private-ip:
+    type: http
+    behavior: ipcidr
+    format: yaml
+    path: ./rule_provider/private-ip.yaml
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geoip/private.yaml
+    interval: 86400
+    proxy: Proxy
+
+  ads:
+    type: http
+    behavior: domain
+    format: yaml
+    path: ./rule_provider/category-ads-all.yaml
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/category-ads-all.yaml
+    interval: 86400
+    proxy: Proxy
+
+  ai:
+    type: http
+    behavior: domain
+    format: yaml
+    path: ./rule_provider/category-ai-not-cn.yaml
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/category-ai-!cn.yaml
+    interval: 86400
+    proxy: Proxy
+
+  openai:
+    type: http
+    behavior: domain
+    format: yaml
+    path: ./rule_provider/openai.yaml
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/openai.yaml
+    interval: 86400
+    proxy: Proxy
+
+  anthropic:
+    type: http
+    behavior: domain
+    format: yaml
+    path: ./rule_provider/anthropic.yaml
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/anthropic.yaml
+    interval: 86400
+    proxy: Proxy
+
+  google-gemini:
+    type: http
+    behavior: domain
+    format: yaml
+    path: ./rule_provider/google-gemini.yaml
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/google-gemini.yaml
+    interval: 86400
+    proxy: Proxy
+
+  github:
+    type: http
+    behavior: domain
+    format: yaml
+    path: ./rule_provider/github.yaml
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/github.yaml
+    interval: 86400
+    proxy: Proxy
+
+  apple-cn:
+    type: http
+    behavior: domain
+    format: yaml
+    path: ./rule_provider/apple-cn.yaml
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/apple-cn.yaml
+    interval: 86400
+    proxy: Proxy
+
+  apple:
+    type: http
+    behavior: domain
+    format: yaml
+    path: ./rule_provider/apple.yaml
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/apple.yaml
+    interval: 86400
+    proxy: Proxy
+
+  apple-tvplus:
+    type: http
+    behavior: domain
+    format: yaml
+    path: ./rule_provider/apple-tvplus.yaml
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/apple-tvplus.yaml
+    interval: 86400
+    proxy: Proxy
+
+  youtube:
+    type: http
+    behavior: domain
+    format: yaml
+    path: ./rule_provider/youtube.yaml
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/youtube.yaml
+    interval: 86400
+    proxy: Proxy
+
+  netflix:
+    type: http
+    behavior: domain
+    format: yaml
+    path: ./rule_provider/netflix.yaml
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/netflix.yaml
+    interval: 86400
+    proxy: Proxy
+
+  netflix-ip:
+    type: http
+    behavior: ipcidr
+    format: yaml
+    path: ./rule_provider/netflix-ip.yaml
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geoip/netflix.yaml
+    interval: 86400
+    proxy: Proxy
+
+  disney:
+    type: http
+    behavior: domain
+    format: yaml
+    path: ./rule_provider/disney.yaml
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/disney.yaml
+    interval: 86400
+    proxy: Proxy
+
+  bahamut:
+    type: http
+    behavior: domain
+    format: yaml
+    path: ./rule_provider/bahamut.yaml
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/bahamut.yaml
+    interval: 86400
+    proxy: Proxy
+
+  spotify:
+    type: http
+    behavior: domain
+    format: yaml
+    path: ./rule_provider/spotify.yaml
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/spotify.yaml
+    interval: 86400
+    proxy: Proxy
+
+  tiktok:
+    type: http
+    behavior: domain
+    format: yaml
+    path: ./rule_provider/tiktok.yaml
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/tiktok.yaml
+    interval: 86400
+    proxy: Proxy
+
+  telegram:
+    type: http
+    behavior: domain
+    format: yaml
+    path: ./rule_provider/telegram.yaml
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/telegram.yaml
+    interval: 86400
+    proxy: Proxy
+
+  telegram-ip:
+    type: http
+    behavior: ipcidr
+    format: yaml
+    path: ./rule_provider/telegram-ip.yaml
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geoip/telegram.yaml
+    interval: 86400
+    proxy: Proxy
+
+  google:
+    type: http
+    behavior: domain
+    format: yaml
+    path: ./rule_provider/google.yaml
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/google.yaml
+    interval: 86400
+    proxy: Proxy
+
+  google-ip:
+    type: http
+    behavior: ipcidr
+    format: yaml
+    path: ./rule_provider/google-ip.yaml
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geoip/google.yaml
+    interval: 86400
+    proxy: Proxy
+
+  microsoft:
+    type: http
+    behavior: domain
+    format: yaml
+    path: ./rule_provider/microsoft.yaml
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/microsoft.yaml
+    interval: 86400
+    proxy: Proxy
+
+  cn:
+    type: http
+    behavior: domain
+    format: yaml
+    path: ./rule_provider/geolocation-cn.yaml
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/geolocation-cn.yaml
+    interval: 86400
+    proxy: Proxy
+
+  cn-ip:
+    type: http
+    behavior: ipcidr
+    format: yaml
+    path: ./rule_provider/cn-ip.yaml
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geoip/cn.yaml
+    interval: 86400
+    proxy: Proxy
+
+rules:
+  - RULE-SET,private,DIRECT
+  - RULE-SET,private-ip,DIRECT,no-resolve
+  - RULE-SET,ads,AdBlock
+
+  - RULE-SET,openai,AI
+  - RULE-SET,anthropic,AI
+  - RULE-SET,google-gemini,AI
+  - RULE-SET,ai,AI
+
+  - RULE-SET,github,GitHub
+
+  - RULE-SET,apple-tvplus,Streaming
+  - DOMAIN-SUFFIX,push.apple.com,Proxy
+  - RULE-SET,apple-cn,DIRECT
+  - RULE-SET,apple,Apple
+
+  - RULE-SET,youtube,YouTube
+  - RULE-SET,netflix,Streaming
+  - RULE-SET,netflix-ip,Streaming,no-resolve
+  - RULE-SET,disney,Streaming
+  - RULE-SET,bahamut,Streaming
+  - RULE-SET,spotify,Streaming
+  - RULE-SET,tiktok,Streaming
+
+  - RULE-SET,telegram,Telegram
+  - RULE-SET,telegram-ip,Telegram,no-resolve
+
+  - RULE-SET,google,Google
+  - RULE-SET,google-ip,Google,no-resolve
+
+  - RULE-SET,microsoft,Microsoft
+
+  - GEOSITE,cn,DIRECT
+  - DOMAIN-SUFFIX,cn,DIRECT
+  - RULE-SET,cn,DIRECT
+  - RULE-SET,cn-ip,DIRECT,no-resolve
+  - GEOIP,CN,DIRECT
+  - MATCH,Final
